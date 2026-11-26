@@ -2,22 +2,39 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
-const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-const script = html.slice(html.indexOf("const definitions = ["), html.indexOf("const openPillars ="));
-
-function model() {
-  return vm.runInNewContext(`${script}\n({ definitions, metrics, products, pillars, productList, childMetrics, targetValue, normalizeRaw, metricSeries, currentValue, normalizedScore, compositeScore, rating });`);
+async function model() {
+  const { createScoringModel } = await import("../js/scoring.js");
+  return createScoringModel();
 }
 
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} should equal ${expected}`);
 }
 
-test("all composite pillars use the same ordered rating thresholds", () => {
-  const m = model();
+test("default composite scores preserve every product and snapshot", async () => {
+  const m = await model();
+  const expected = {
+    all: [[51, 57, 62, 68, 74, 80], [64, 69, 73, 77, 82, 86], [77, 81, 84, 85, 88, 90]],
+    notify: [[71, 75, 79, 83, 87, 91], [79, 84, 86, 89, 91, 94], [86, 89, 91, 91, 93, 94]],
+    forms: [[45, 51, 57, 63, 69, 77], [60, 65, 71, 76, 82, 87], [65, 71, 75, 77, 81, 84]],
+    design: [[39, 44, 51, 57, 65, 72], [53, 57, 62, 67, 72, 78], [78, 82, 85, 87, 89, 91]]
+  };
+  for (const product of Object.values(m.products)) {
+    m.pillars.forEach((pillar, pillarIndex) => {
+      for (let index = 0; index < 6; index++) {
+        const score = Math.round(pillar.weights.reduce((total, [id, weight]) =>
+          total + m.normalizedScore(product, id, index) * weight, 0));
+        assert.equal(score, expected[product.id][pillarIndex][index]);
+      }
+      assert.equal(m.compositeScore(product, pillar), expected[product.id][pillarIndex][5]);
+    });
+  }
+});
+
+test("all composite pillars use the same ordered rating thresholds", async () => {
+  const m = await model();
   for (const [score, expected] of [
     [0, "Needs Attention"], [69, "Needs Attention"],
     [70, "Good"], [79, "Good"],
@@ -30,8 +47,8 @@ test("all composite pillars use the same ordered rating thresholds", () => {
   assert.ok(targets.every(target => target === targets[0]));
 });
 
-test("parent scores derive from applicable sub-metrics and retain one formula weight", () => {
-  const m = model();
+test("parent scores derive from applicable sub-metrics and retain one formula weight", async () => {
+  const m = await model();
   const notify = (490 / 600 * 100 + 330 / 400 * 100) / 2;
   const forms = (450000 / 600000 * 100 + 1380 / 1800 * 100 + 340 / 450 * 100) / 3;
   close(m.normalizedScore(m.products.notify, "adoption"), notify);
@@ -51,8 +68,8 @@ test("parent scores derive from applicable sub-metrics and retain one formula we
   assert.ok(!m.pillars[1].weights.some(([id]) => id === "retention"));
 });
 
-test("All derives equal-product scores, deduplicated Reach, pooled rates, and raw totals", () => {
-  const m = model();
+test("All derives equal-product scores, deduplicated Reach, pooled rates, and raw totals", async () => {
+  const m = await model();
   for (const pillar of m.pillars) {
     for (const [id] of pillar.weights) {
       close(m.normalizedScore(m.products.all, id), m.productList.reduce((total, product) => total + m.normalizedScore(product, id), 0) / 3);
@@ -73,8 +90,8 @@ test("All derives equal-product scores, deduplicated Reach, pooled rates, and ra
   assert.throws(() => m.metricSeries(m.products.notify, "forms-weekly"), /does not apply/);
 });
 
-test("normalization handles caps, zero durations, reliability ranges and invalid values", () => {
-  const m = model();
+test("normalization handles caps, zero durations, reliability ranges and invalid values", async () => {
+  const m = await model();
   close(m.normalizeRaw(m.products.notify, "notify-current", 200), 50);
   close(m.normalizeRaw(m.products.notify, "notify-current", 800), 100);
   close(m.normalizeRaw(m.products.notify, "notify-current", -1), 0);
@@ -88,8 +105,8 @@ test("normalization handles caps, zero durations, reliability ranges and invalid
   assert.throws(() => m.normalizeRaw(m.products.notify, "release", NaN), /Invalid metric value/);
 });
 
-test("every applicable metric has six finite snapshots and the CSV matches the dictionary", () => {
-  const m = model();
+test("every applicable metric has six finite snapshots and the CSV matches the dictionary", async () => {
+  const m = await model();
   for (const product of Object.values(m.products)) {
     for (const pillar of m.pillars) {
       for (const id of pillar.metrics) {
@@ -115,4 +132,82 @@ test("every applicable metric has six finite snapshots and the CSV matches the d
   });
   const expected = m.definitions.map(entry => [entry.name, entry.definition]);
   assert.deepEqual(rows, JSON.parse(JSON.stringify(expected)));
+});
+
+test("custom formulas exclude existing inputs without deleting data or changing other pillars", async () => {
+  const m = await model();
+  const formulas = m.exportFormulas();
+  const before = m.pillars.map(pillar => m.compositeScore(m.products.notify, pillar));
+  const series = structuredClone(m.products.notify.series);
+  formulas.access = [["reach", .6], ["scale", .2], ["market", .2]];
+  m.restoreFormulas(formulas);
+  assert.equal(m.compositeScore(m.products.notify, m.pillars[0]), 96);
+  assert.equal(m.compositeScore(m.products.all, m.pillars[0]), 82);
+  assert.deepEqual(m.pillars.slice(1).map(pillar => m.compositeScore(m.products.notify, pillar)), before.slice(1));
+  assert.deepEqual(m.products.notify.series, series);
+  assert.ok(m.pillars[0].metrics.includes("adoption"));
+  close(m.normalizedScore(m.products.notify, "adoption"), (490 / 600 * 100 + 330 / 400 * 100) / 2);
+  m.products.notify.series["notify-current"][5] = 0;
+  assert.equal(m.compositeScore(m.products.notify, m.pillars[0]), 96);
+  const definition = m.dictionaryDefinitions().find(entry => entry.id === "access-score");
+  assert.ok(definition.source.includes("Reach 60%"));
+  assert.ok(!definition.definition.includes("Adoption"));
+  const reset = m.exportFormulas();
+  reset.access = m.defaultFormula("access");
+  m.restoreFormulas(reset);
+  assert.ok(m.pillars[0].weights.some(([id]) => id === "adoption"));
+});
+
+test("existing context metrics can be included and fractional weights retain precision", async () => {
+  const m = await model();
+  const formulas = m.exportFormulas();
+  formulas.reliability = [["availability", .5025], ["mttd", .2975], ["cfr", .2]];
+  m.restoreFormulas(formulas);
+  const expected = Math.round(m.normalizedScore(m.products.forms, "availability") * .5025 +
+    m.normalizedScore(m.products.forms, "mttd") * .2975 +
+    m.normalizedScore(m.products.forms, "cfr") * .2);
+  assert.equal(m.compositeScore(m.products.forms, m.pillars[2]), expected);
+  assert.ok(m.dictionaryDefinitions().find(entry => entry.id === "reliability-score").source.includes("50.25%"));
+  assert.deepEqual(m.exportFormulas().reliability, formulas.reliability);
+});
+
+test("invalid formulas are rejected atomically without replacing active weights", async () => {
+  const m = await model();
+  const before = m.exportFormulas();
+  const invalid = [
+    [], null, [["reach", .8]], [["reach", 1.2]], [["reach", -1]],
+    [["reach", 0], ["scale", 1]], [["reach", NaN]], [["reach", Infinity]],
+    [["reach", "1"]], [["unknown", 1]], [["mttr", 1]],
+    [["reach", .5], ["reach", .5]], [["reach"]]
+  ];
+  for (const weights of invalid) {
+    assert.throws(() => m.validateWeights(m.pillars[0], weights));
+  }
+  const bad = m.exportFormulas();
+  bad.access = [["reach", 1]];
+  bad.delivery = [["sus", .5]];
+  assert.throws(() => m.restoreFormulas(bad), /total 100%/);
+  assert.deepEqual(m.exportFormulas(), before);
+  for (const snapshot of [null, [], {}, { ...before, extra: [] }, { access: before.access }]) {
+    assert.throws(() => m.restoreFormulas(snapshot), /current pillar IDs/);
+    assert.deepEqual(m.exportFormulas(), before);
+  }
+  const { createScoringModel } = await import("../js/scoring.js");
+  const config = await import("../js/config.js");
+  const pillars = structuredClone(config.pillars);
+  pillars[0].weights = [["reach", .4]];
+  assert.throws(() => createScoringModel({ ...config, pillars }), /total 100%/);
+});
+
+test("generated composite definitions read naturally and keep notes only for included inputs", async () => {
+  const m = await model();
+  const delivery = () => m.dictionaryDefinitions().find(entry => entry.id === "delivery-score");
+  assert.ok(m.dictionaryDefinitions().find(entry => entry.id === "reliability-score").definition
+    .startsWith("Weighted measure of Availability, Mean Time to Resolve (MTTR), and Change Failure Rate (CFR)"));
+  assert.ok(delivery().source.endsWith("CSAT and Support Satisfaction share one input. Retention is not weighted twice."));
+  const formulas = m.exportFormulas();
+  formulas.delivery = formulas.delivery.filter(([id]) => id !== "csat").map(([id, weight]) => [id, id === "sus" ? weight + .15 : weight]);
+  m.restoreFormulas(formulas);
+  assert.ok(!delivery().source.includes("CSAT and Support Satisfaction share one input."));
+  assert.ok(delivery().source.includes("Retention is not weighted twice."));
 });
