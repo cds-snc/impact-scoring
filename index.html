@@ -274,8 +274,8 @@
       { id: "cfr", name: "Change Failure Rate (CFR)", aliases: ["CFR"], tag: "Reliable Infrastructure", definition: "Share of production deployments that require rollback, a hotfix, or incident response.", source: "Deployment records joined to incident logs: failed changes / total production changes × 100.", target: "Target < 1%; unit: percent of quarterly deployments." },
       { id: "churn", name: "Churn", aliases: ["Churn Rate"], tag: "Delivery", definition: "Percentage of users or teams who stop using the service over a period.", source: "Quarterly product cohorts: users or teams lost / active users or teams at quarter start × 100. All pools the starting cohorts. Retention is the complement and is not weighted again.", target: "Demo target < 5%; unit: percent per quarter." },
       { id: "access-score", name: "Composite Access Score", aliases: ["Access Score"], tag: "Easier to Access", definition: "Weighted measure of Reach, Adoption, Scale, and Market Share, using normalized scores.", source: "Demo weights: Reach 30%, Adoption 30%, Scale 20%, Market Share 20%. Adoption and Scale each average their applicable sub-metric scores. All uses equal product weighting.", target: "0–100 points; Excellent ≥ 90, High ≥ 80, Good ≥ 70, Needs Attention < 70." },
-      { id: "delivery-score", name: "Composite Delivery & Usability Score", aliases: ["Delivery & Usability Score"], tag: "Delivery & Usability", definition: "Weighted measure of Adoption Rate, Cost Savings, End-user Interactions, System Usability Scale (SUS), CSAT / Support Satisfaction, Churn, Time to Release Features, Features Shipped per Year, Time Saved, and Time on Task.", source: "Demo weights: Adoption Rate 10%, Cost Savings 10%, End-user Interactions 5%, SUS 15%, CSAT / Support Satisfaction 15%, Churn 10%, release time 10%, annual features 5%, Time Saved 10%, task time 10%. CSAT and Support Satisfaction share one input. Retention is not weighted twice.", target: "0–100 points; Excellent ≥ 90, Good ≥ 70, Needs Attention < 70." },
-      { id: "reliability-score", name: "Composite Reliability Score", aliases: ["Reliability Score"], tag: "Reliable Infrastructure", definition: "Weighted measure of Availability, Mean Time to Resolve (MTTR), and Change Failure Rate (CFR), using a Normalized Score for each input.", source: "Availability Score × 0.50 + Normalized MTTR Score × 0.30 + Normalized CFR Score × 0.20.", target: "0–100 points; Excellent ≥ 90, Good ≥ 70, Needs Attention < 70." },
+      { id: "delivery-score", name: "Composite Delivery & Usability Score", aliases: ["Delivery & Usability Score"], tag: "Delivery & Usability", definition: "Weighted measure of Adoption Rate, Cost Savings, End-user Interactions, System Usability Scale (SUS), CSAT / Support Satisfaction, Churn, Time to Release Features, Features Shipped per Year, Time Saved, and Time on Task.", source: "Demo weights: Adoption Rate 10%, Cost Savings 10%, End-user Interactions 5%, SUS 15%, CSAT / Support Satisfaction 15%, Churn 10%, release time 10%, annual features 5%, Time Saved 10%, task time 10%. CSAT and Support Satisfaction share one input. Retention is not weighted twice.", target: "0–100 points; Excellent ≥ 90, High ≥ 80, Good ≥ 70, Needs Attention < 70." },
+      { id: "reliability-score", name: "Composite Reliability Score", aliases: ["Reliability Score"], tag: "Reliable Infrastructure", definition: "Weighted measure of Availability, Mean Time to Resolve (MTTR), and Change Failure Rate (CFR), using a Normalized Score for each input.", source: "Availability Score × 0.50 + Normalized MTTR Score × 0.30 + Normalized CFR Score × 0.20.", target: "0–100 points; Excellent ≥ 90, High ≥ 80, Good ≥ 70, Needs Attention < 70." },
       { id: "cost", name: "Cost Savings", tag: "Ease of use", definition: "Money saved by teams using the platform compared with building or buying their own solution.", source: "Quarterly finance model: estimated alternative cost − platform cost. All sums product estimates. These are synthetic counterfactual estimates, not audited cash savings.", target: "Product-specific demo targets; unit: CAD per quarter." },
       { id: "interactions", name: "End-user Interactions", aliases: ["End users"], tag: "Ease of use", definition: "Number of end-user interactions, not distinct citizens: notification deliveries for GC Notify, submissions for GC Forms, and estimated visits to services using GC Design System.", source: "All sums interaction events across products, not unique people. Product scores normalize each count to its own target and All averages those scores. Forms submissions also contribute to Adoption; Notify deliveries overlap with notifications sent under Scale. These are intentional, correlated signals. GCDS visits are synthetic estimates, not platform telemetry.", target: "Product-specific demo targets; unit: interactions per quarter." },
       { id: "budget", name: "Error Budget Remaining", aliases: ["Error Budget"], tag: "Reliable Infrastructure", definition: "Share of allowable unreliability still available in the SLO window. Availability determines how much of the Error Budget has been consumed.", source: "SLO telemetry: (allowed bad minutes − observed bad minutes) / allowed bad minutes × 100. Uses a rolling 30-day window; negative values mean the budget is exceeded.", target: "Target > 50%; unit: percent. Window differs from rolling annual Availability." },
@@ -481,6 +481,12 @@
     function compositeScore(product, pillar) {
       return Math.round(pillar.weights.reduce((total, [id, weight]) => total + normalizedScore(product, id) * weight, 0));
     }
+    function rating(score) {
+      if (score >= 90) return "Excellent";
+      if (score >= 80) return "High";
+      if (score >= 70) return "Good";
+      return "Needs Attention";
+    }
 
     const openPillars = new Set(["reliability"]);
     const searchInput = document.getElementById("dictionary-search");
@@ -516,12 +522,6 @@
       return result + escapeHTML(text.slice(offset));
     }
 
-    function rating(score, pillarId) {
-      if (score >= 90) return "Excellent";
-      if (score >= 80 && pillarId === "access") return "High";
-      if (score >= 70) return "Good";
-      return "Needs Attention";
-    }
     function formattedValue(id, value) {
       if (id === "cost") return value >= 1000000 ? `$${(value / 1000000).toFixed(2).replace(/0$/, "")}M` : `$${Math.round(value / 1000)}K`;
       if (id === "availability") return value.toFixed(3).replace(/0$/, "");
@@ -615,7 +615,7 @@
           <h3><button class="band-toggle" id="toggle-${pillar.id}" type="button" aria-expanded="${open}" aria-controls="panel-${pillar.id}" data-pillar="${pillar.id}">
             <span class="band-title"><span class="pillar-index">Pillar ${index + 1}</span><span class="pillar-name">${escapeHTML(pillar.title)}</span></span>
             <span class="score"><svg class="score-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-track" cx="22" cy="22" r="18"/><circle class="ring-value" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="${score} 100"/></svg>
-            <span><span class="score-number">${score} <small>/ 100</small></span><span class="rating">${rating(score, pillar.id)}</span></span></span>
+            <span><span class="score-number">${score} <small>/ 100</small></span><span class="rating">${rating(score)}</span></span></span>
             <span class="chevron" aria-hidden="true"></span>
           </button></h3>
           <div class="summary">${pillar.summary.map(id => `<div class="summary-item">${termLink(id, metricName(id))}<strong>${valueHTML(id, currentValue(product, id))}</strong></div>`).join("")}</div>

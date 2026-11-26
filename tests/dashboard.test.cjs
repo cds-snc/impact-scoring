@@ -9,12 +9,26 @@ const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const script = html.slice(html.indexOf("const definitions = ["), html.indexOf("const openPillars ="));
 
 function model() {
-  return vm.runInNewContext(`${script}\n({ definitions, metrics, products, pillars, productList, childMetrics, targetValue, normalizeRaw, metricSeries, currentValue, normalizedScore, compositeScore });`);
+  return vm.runInNewContext(`${script}\n({ definitions, metrics, products, pillars, productList, childMetrics, targetValue, normalizeRaw, metricSeries, currentValue, normalizedScore, compositeScore, rating });`);
 }
 
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} should equal ${expected}`);
 }
+
+test("all composite pillars use the same ordered rating thresholds", () => {
+  const m = model();
+  for (const [score, expected] of [
+    [0, "Needs Attention"], [69, "Needs Attention"],
+    [70, "Good"], [79, "Good"],
+    [80, "High"], [86, "High"], [89, "High"],
+    [90, "Excellent"], [100, "Excellent"]
+  ]) {
+    assert.equal(m.rating(score), expected);
+  }
+  const targets = m.pillars.map(pillar => m.definitions.find(entry => entry.id === pillar.scoreTerm).target);
+  assert.ok(targets.every(target => target === targets[0]));
+});
 
 test("parent scores derive from applicable sub-metrics and retain one formula weight", () => {
   const m = model();
