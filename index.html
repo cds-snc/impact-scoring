@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive prototype exploring GC Platform impact across access, delivery and usability, and reliability.">
+  <title>DTC Mandate Impact Scoring | Canadian Digital Service</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%2326374a'/%3E%3Cpath d='M7 24V15h4v9m3 0V10h4v14m3 0V6h4v18' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.design-system.canada.ca/@cdssnc/gcds-tokens@latest/build/web/css/tokens.css">
+  <link rel="stylesheet" href="https://cdn.design-system.canada.ca/@cdssnc/gcds-components@latest/dist/gcds/gcds.css">
+  <script type="module" src="https://cdn.design-system.canada.ca/@cdssnc/gcds-components@latest/dist/gcds/gcds.esm.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: var(--gcds-color-blue-900, #26374a);
+      --link: var(--gcds-color-blue-650, #284162);
+      --background: #f8fafc;
+      --muted: #f1f5f9;
+      --border: #cbd5e1;
+      --secondary: #526174;
+      --access: #116a70;
+      --delivery: #805e10;
+      --reliability: #286684;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background); color: var(--navy); font: 16px/1.55 "Noto Sans", Arial, sans-serif; }
+    h1, h2, h3, h4, .score-number { font-family: Lato, "Noto Sans", Arial, sans-serif; }
+    h1, h2, h3, h4, p { margin: 0; }
+    button, input, select { font: inherit; }
+    button, select { cursor: pointer; }
+    a { color: var(--link); text-underline-offset: 3px; }
+    a:hover { color: #0535d2; }
+    :focus-visible { outline: 3px solid #0535d2; outline-offset: 4px; }
+    [hidden] { display: none !important; }
+    .skip-link { position: absolute; top: -100px; left: 20px; z-index: 10; padding: 12px; background: white; }
+    .skip-link:focus { top: 12px; }
+    .shell { max-width: 1500px; margin: auto; padding-inline: 40px; }
+    .masthead { background: white; border-top: 4px solid var(--navy); border-bottom: 1px solid var(--border); }
+    .brand-row { display: flex; gap: 20px; align-items: center; padding-block: 30px; }
+    .logo { width: 68px; height: 68px; object-fit: contain; border-radius: 8px; }
+    .brand-text { border-left: 1px solid var(--border); padding-left: 20px; }
+    .kicker { font-size: 13px; color: var(--secondary); margin-bottom: 4px; }
+    h1 { font-size: clamp(24px, 2.5vw, 34px); line-height: 1.2; font-weight: 700; }
+    .period { margin-left: auto; flex-shrink: 0; text-align: right; }
+    .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; color: var(--secondary); }
+    .period-badge { display: inline-block; margin-top: 6px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: var(--background); }
+    main { padding-block: 28px 48px; }
+    .intro { display: flex; justify-content: space-between; gap: 20px; align-items: center; margin-bottom: 24px; }
+    .intro p { color: var(--secondary); font-size: 14px; max-width: 760px; }
+    .prototype { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; border: 1px solid var(--border); border-radius: 30px; padding: 5px 11px; font-size: 12px; font-weight: 700; background: white; }
+    .prototype::before { content: ""; width: 7px; height: 7px; background: #805e10; border-radius: 50%; }
+    .filter-bar { display: flex; gap: 20px; align-items: center; padding: 17px 20px; background: white; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 26px; }
+    .filter-bar label { font-size: 14px; font-weight: 700; }
+    select { background: white; color: var(--navy); border: 1px solid #8492a3; border-radius: 4px; padding: 8px 38px 8px 12px; min-width: 230px; }
+    .filter-note { margin-left: auto; color: var(--secondary); font-size: 12px; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 7fr) minmax(330px, 3fr); gap: 26px; align-items: start; }
+    .section-heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; gap: 12px; }
+    .section-heading h2 { font-size: 18px; }
+    .section-heading span { font-size: 12px; color: var(--secondary); }
+    .pillar { --accent: var(--access); --tint: #edf7f7; border: 1px solid var(--border); border-top: 4px solid var(--accent); background: white; border-radius: 8px; margin-bottom: 18px; overflow: clip; box-shadow: 0 2px 4px #26374a06; }
+    .pillar.delivery { --accent: var(--delivery); --tint: #fcf8e9; }
+    .pillar.reliability { --accent: var(--reliability); --tint: #eff6fa; }
+    .band-toggle { display: flex; align-items: center; width: 100%; gap: 18px; padding: 22px; border: 0; color: var(--navy); background: white; text-align: left; }
+    .band-toggle:hover { background: var(--background); }
+    .band-title { flex: 1; min-width: 0; }
+    .pillar-index { display: block; color: var(--accent); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 4px; }
+    .pillar-name { font: 700 21px/1.3 Lato, Arial, sans-serif; display: block; }
+    .score { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .score-ring { width: 70px; height: 70px; transform: rotate(-90deg); }
+    .ring-track { fill: none; stroke: #e5eaf0; stroke-width: 5; }
+    .ring-value { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; transition: stroke-dasharray .3s; }
+    .score-number { font-size: 30px; line-height: 1; font-weight: 700; }
+    .score-number small { font: 400 12px "Noto Sans", Arial, sans-serif; color: var(--secondary); }
+    .rating { display: block; color: var(--accent); background: var(--tint); border-radius: 4px; font-size: 11px; font-weight: 700; margin-top: 7px; padding: 3px 7px; width: fit-content; }
+    .chevron { width: 10px; height: 10px; border-bottom: 2px solid var(--secondary); border-right: 2px solid var(--secondary); transform: rotate(45deg); margin: 0 5px 5px 9px; transition: transform .2s; }
+    [aria-expanded="true"] .chevron { transform: rotate(225deg); margin-bottom: -4px; }
+    .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #e5eaf0; padding: 14px 22px; background: var(--tint); gap: 15px; }
+    .summary-item { font-size: 12px; }
+    .summary-item strong { display: block; font-size: 17px; margin-top: 3px; }
+    .summary a { color: var(--navy); }
+    .expansion { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
+    .expansion.open { grid-template-rows: 1fr; }
+    .expansion-inner { overflow: hidden; min-height: 0; }
+    .formula { margin: 20px 22px 0; background: var(--muted); border-left: 3px solid var(--border); padding: 12px 14px; font-size: 12px; }
+    .formula-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--secondary); margin-bottom: 6px; }
+    .equation { font: 12px/1.8 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .formula-note { margin-top: 7px; color: var(--secondary); font-size: 11px; }
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 18px 22px 22px; }
+    .metric { min-width: 0; border: 1px solid var(--border); border-radius: 6px; padding: 15px 14px 10px; }
+    .metric h4 { font: 700 12px/1.5 "Noto Sans", Arial, sans-serif; min-height: 36px; }
+    .metric-value { font: 700 26px/1.4 Lato, Arial, sans-serif; margin-top: 7px; white-space: nowrap; }
+    .metric-value small { font-size: 14px; font-weight: 400; }
+    .target { font-size: 10px; color: var(--secondary); margin-block: 2px 7px; }
+    .status { display: inline-block; font-size: 10px; font-weight: 700; border-radius: 3px; padding: 2px 6px; color: #17603a; background: #edf7ef; }
+    .status.good { background: #eef4fa; color: #284162; }
+    .status.warning { background: #fff4dd; color: #78540b; }
+    .sparkline { display: block; width: 100%; height: 55px; margin-top: 12px; }
+    .chart-caption { display: flex; justify-content: space-between; font-size: 9px; color: var(--secondary); gap: 5px; margin-top: 2px; }
+    .method-note { padding: 5px 3px; font-size: 12px; color: var(--secondary); }
+    .dictionary { background: white; border: 1px solid var(--border); border-radius: 8px; position: sticky; top: 20px; overflow: hidden; }
+    .dictionary-header { padding: 20px 19px 16px; border-bottom: 1px solid var(--border); }
+    .dictionary-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .dictionary h2 { font-size: 20px; }
+    .term-count { font-size: 11px; color: var(--secondary); }
+    .dictionary-description { font-size: 12px; color: var(--secondary); margin-top: 4px; }
+    .search-box { position: relative; margin-top: 15px; }
+    .search-box input { width: 100%; padding: 10px 37px 10px 12px; border: 1px solid #8492a3; border-radius: 4px; font-size: 12px; color: var(--navy); }
+    .clear-search { position: absolute; right: 3px; top: 3px; background: none; color: var(--secondary); border: 0; width: 32px; height: 32px; font-size: 22px; }
+    .dictionary-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 34px; }
+    .dictionary-entries { height: max(700px, min(760px, calc(100vh - 225px))); overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 20px 18px; scroll-behavior: smooth; scroll-padding-top: 40px; }
+    .letter-heading { position: sticky; top: 0; z-index: 1; background: white; border-bottom: 1px solid var(--border); padding-block: 12px 5px; color: var(--secondary); font-size: 12px; font-weight: 700; }
+    .term { padding: 15px 7px 16px; border-bottom: 1px solid #e5eaf0; border-radius: 4px; scroll-margin-top: 42px; }
+    .term h3 { font: 700 14px/1.4 Lato, Arial, sans-serif; margin-bottom: 5px; }
+    .pillar-tag { display: inline-block; color: #526174; background: var(--muted); padding: 2px 5px; border-radius: 3px; font-size: 9px; margin-bottom: 9px; }
+    .term p { font-size: 11px; line-height: 1.7; margin-bottom: 8px; }
+    .term dl { margin: 0; font-size: 10px; line-height: 1.6; }
+    .term dt { font-weight: 700; margin-top: 7px; }
+    .term dd { margin: 0; color: var(--secondary); }
+    .term.highlight { animation: highlight 2.2s ease-out; }
+    @keyframes highlight { from { background: #fff1b8; box-shadow: inset 3px 0 #805e10; } to { background: white; box-shadow: inset 3px 0 transparent; } }
+    .alphabet { display: flex; flex-direction: column; align-items: center; background: var(--background); border-left: 1px solid #e5eaf0; padding-block: 8px; gap: 1px; }
+    .alphabet button { width: 28px; min-height: 25px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--link); font-size: 10px; font-weight: 700; }
+    .alphabet button:hover:not(:disabled), .alphabet button[aria-pressed="true"] { background: var(--navy); color: white; }
+    .alphabet button:disabled { color: #8893a0; cursor: default; font-weight: 400; }
+    .empty { padding: 30px 5px; font-size: 13px; color: var(--secondary); }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    footer { border-top: 1px solid var(--border); background: white; }
+    .footer-row { padding-block: 22px; display: flex; justify-content: space-between; gap: 20px; font-size: 12px; color: var(--secondary); }
+    gcds-signature { display: block; width: 135px; }
+    noscript { display: block; padding: 24px; background: #fff4dd; }
+    @media (min-width: 1600px) { .dictionary-entries { height: max(700px, min(840px, calc(100vh - 225px))); } }
+    @media (max-width: 1150px) {
+      .shell { padding-inline: 24px; }
+      .workspace { grid-template-columns: minmax(0, 1.8fr) minmax(310px, 1fr); gap: 20px; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .band-toggle { gap: 10px; padding: 18px; }
+      .pillar-name { font-size: 18px; }
+      .score-ring { width: 52px; height: 52px; }
+      .score { gap: 8px; }
+      .score-number { font-size: 26px; }
+    }
+    @media (max-width: 860px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .dictionary { position: static; }
+      .dictionary-entries { height: 700px; }
+      .period { text-align: left; margin-left: 88px; }
+      .brand-row { flex-wrap: wrap; gap: 14px; padding-block: 22px; }
+      .brand-text { flex: 1; }
+      .intro { align-items: flex-start; }
+      .filter-note { max-width: 220px; }
+    }
+    @media (max-width: 520px) {
+      .shell { padding-inline: 16px; }
+      .logo { width: 48px; height: 48px; }
+      .brand-text { padding-left: 12px; }
+      .kicker { font-size: 10px; }
+      h1 { font-size: 23px; }
+      .period { margin-left: 75px; }
+      .period .eyebrow { display: none; }
+      .period-badge { margin-top: 0; }
+      .intro { flex-direction: column; gap: 10px; }
+      .filter-bar { flex-wrap: wrap; gap: 8px; padding: 14px; }
+      .filter-bar select { flex: 1; min-width: 170px; }
+      .filter-note { margin: 0; max-width: none; width: 100%; }
+      .section-heading span { font-size: 10px; }
+      .band-toggle { padding: 16px 12px; gap: 8px; }
+      .pillar-name { font-size: 16px; }
+      .score-ring { display: none; }
+      .score-number { font-size: 25px; }
+      .score-number small { font-size: 10px; }
+      .rating { font-size: 9px; }
+      .chevron { margin-left: 4px; }
+      .summary { gap: 8px; padding: 12px; }
+      .summary-item { font-size: 10px; }
+      .summary-item strong { font-size: 14px; }
+      .formula { margin: 14px 12px 0; padding: 10px; }
+      .metrics { padding: 14px 12px; gap: 8px; }
+      .metric { padding: 12px 10px 8px; }
+      .metric-value { font-size: 23px; }
+      .footer-row { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+  <header class="masthead">
+    <div class="shell brand-row">
+      <img class="logo" src="https://avatars.githubusercontent.com/u/30166251?s=280&amp;v=4" alt="Canadian Digital Service" width="68" height="68">
+      <div class="brand-text">
+        <p class="kicker">GC Platform | Canadian Digital Service</p>
+        <h1>DTC Mandate Impact Scoring</h1>
+      </div>
+      <div class="period">
+        <p class="eyebrow">Reporting period</p>
+        <span class="period-badge">Q3 2026 (Oct &ndash; Dec)</span>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="shell" tabindex="-1">
+    <div class="intro">
+      <p>A shared view of platform impact. Explore the measures behind each pillar and how they contribute to better digital services.</p>
+      <span class="prototype">Prototype &middot; Sample data</span>
+    </div>
+    <div class="filter-bar">
+      <label for="product">Product</label>
+      <select id="product">
+        <option value="all">All</option>
+        <option value="notify">GC Notify</option>
+        <option value="forms">GC Forms</option>
+        <option value="design">GC Design System</option>
+      </select>
+      <p class="filter-note">Illustrative quarterly data &middot; Jul &ndash; Dec trends</p>
+    </div>
+    <div class="workspace">
+      <section aria-labelledby="pillars-title">
+        <div class="section-heading">
+          <h2 id="pillars-title">Impact at a glance</h2>
+          <span>3 pillars &middot; Scores out of 100</span>
+        </div>
+        <div id="pillars"></div>
+        <p class="method-note">About these scores: raw measures and normalized 0&ndash;100 scores are illustrative mock inputs, not validated performance results. Weighted totals are rounded to the nearest whole number. <a href="#term-normalized-score" data-term="normalized-score">See scoring assumptions</a>.</p>
+      </section>
+      <aside class="dictionary" aria-labelledby="dictionary-title">
+        <div class="dictionary-header">
+          <div class="dictionary-title">
+            <h2 id="dictionary-title">Data dictionary</h2>
+            <span id="term-count" class="term-count"></span>
+          </div>
+          <p class="dictionary-description">The measures, methods, and meaning behind the scores.</p>
+          <div class="search-box">
+            <label class="sr-only" for="dictionary-search">Search terms or definitions</label>
+            <input id="dictionary-search" type="search" placeholder="Search terms or definitions..." autocomplete="off">
+            <button id="clear-search" class="clear-search" type="button" aria-label="Clear dictionary search" hidden>&times;</button>
+          </div>
+        </div>
+        <div class="dictionary-body">
+          <div id="dictionary-entries" class="dictionary-entries" tabindex="0" aria-label="Dictionary entries"></div>
+          <nav id="alphabet" class="alphabet" aria-label="Dictionary alphabet"></nav>
+        </div>
+      </aside>
+    </div>
+    <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+    <noscript>This interactive prototype requires JavaScript. Enable JavaScript to view metrics and search the data dictionary.</noscript>
+  </main>
+  <footer>
+    <div class="shell footer-row">
+      <p>Canadian Digital Service &middot; GC Platform<br>Prototype for discussion. All values are sample data.</p>
+      <gcds-signature type="wordmark" lang="en"></gcds-signature>
+    </div>
+  </footer>
+  <script>
+    "use strict";
+
+    const definitions = [
+      { id: "adoption", name: "Adoption Rate", tag: "Easier to Access", definition: "Share of eligible departments actively using the product during the reporting quarter.", source: "Product analytics and onboarding records: active eligible departments / total eligible departments × 100. Reach provides the active-department count.", target: "Target ≥ 80%; unit: percent." },
+      { id: "availability", name: "Availability", tag: "Reliable Infrastructure", definition: "Percentage of time the service is operational in the rolling 365-day window. Used with the Service Level Objective (SLO) to assess reliability.", source: "Uptime telemetry: (eligible minutes − unavailable minutes) / eligible minutes × 100. Planned exclusions must be agreed in the SLO.", target: "Target > 99.95%; unit: percent. Rolling measure, not just this quarter." },
+      { id: "cfr", name: "Change Failure Rate (CFR)", aliases: ["CFR"], tag: "Reliable Infrastructure", definition: "Share of production deployments that require rollback, a hotfix, or incident response.", source: "Deployment records joined to incident logs: failed changes / total production changes × 100.", target: "Target < 1%; unit: percent of quarterly deployments." },
+      { id: "churn", name: "Churn Rate", tag: "Delivery & Usability", definition: "Share of previously active organizations that stop using the product. Retention is its complement for the same cohort.", source: "Product analytics: organizations lost during quarter / active organizations at quarter start × 100.", target: "Target < 5%; unit: percent." },
+      { id: "access-score", name: "Composite Access Score", aliases: ["Access Score"], tag: "Easier to Access", definition: "Weighted measure of Adoption Rate, Reach, Market Share, and Cost Savings, using a Normalized Score for each input.", source: "Adoption Rate Score × 0.35 + Reach Score × 0.30 + Market Share Score × 0.20 + Cost Savings Score × 0.15.", target: "0–100 points; High ≥ 80, Good ≥ 70, Needs Attention < 70." },
+      { id: "delivery-score", name: "Composite Delivery & Usability Score", aliases: ["Delivery & Usability Score"], tag: "Delivery & Usability", definition: "Weighted measure of System Usability Score (SUS), Time to Release Features, Support Satisfaction (CSAT), Time on Task, and Retention.", source: "Normalized SUS × 0.30 + Time to Release Score × 0.25 + Support Satisfaction × 0.20 + Time on Task Score × 0.15 + Retention / Low Churn × 0.10. All inputs use a Normalized Score.", target: "0–100 points; Excellent ≥ 90, Good ≥ 70, Needs Attention < 70." },
+      { id: "reliability-score", name: "Composite Reliability Score", aliases: ["Reliability Score"], tag: "Reliable Infrastructure", definition: "Weighted measure of Availability, Mean Time to Resolve (MTTR), and Change Failure Rate (CFR), using a Normalized Score for each input.", source: "Availability Score × 0.50 + Normalized MTTR Score × 0.30 + Normalized CFR Score × 0.20.", target: "0–100 points; Excellent ≥ 90, Good ≥ 70, Needs Attention < 70." },
+      { id: "cost", name: "Cost Savings", tag: "Easier to Access", definition: "Estimated quarterly cost avoided by using the shared platform instead of comparable standalone solutions.", source: "Finance and cost model: estimated alternative operating cost − shared platform operating cost. A counterfactual estimate, not audited cash savings.", target: "Target ≥ $1M across platform; product-specific targets shown on cards. Unit: CAD / quarter." },
+      { id: "budget", name: "Error Budget Remaining", aliases: ["Error Budget"], tag: "Reliable Infrastructure", definition: "Share of allowable unreliability still available in the SLO window. Availability determines how much of the Error Budget has been consumed.", source: "SLO telemetry: (allowed bad minutes − observed bad minutes) / allowed bad minutes × 100. Uses a rolling 30-day window; negative values mean the budget is exceeded.", target: "Target > 50%; unit: percent. Window differs from rolling annual Availability." },
+      { id: "features", name: "Features Delivered", tag: "Delivery & Usability", definition: "Number of user-facing features released to production during the quarter. A contextual measure, not a direct composite-score input.", source: "Release notes and delivery tracker: count accepted user-facing production features. Excludes duplicate releases and routine maintenance.", target: "Quarterly target shown by product; unit: features." },
+      { id: "market", name: "Market Share", tag: "Easier to Access", definition: "Share of addressable departmental use cases served by the product, distinct from department-level Adoption Rate.", source: "Service inventory and product analytics: use cases on platform / total addressable use cases × 100.", target: "Target ≥ 60%; unit: percent." },
+      { id: "mtbf", name: "Mean Time Between Failures (MTBF)", aliases: ["MTBF"], tag: "Reliable Infrastructure", definition: "Average operational time between consecutive qualifying service incidents.", source: "Incident logs: total operational hours / qualifying failures in the observation window. Use a consistent incident severity threshold.", target: "Target ≥ 720 hours; unit: hours. Rolling 90-day observation." },
+      { id: "mttd", name: "Mean Time to Detect (MTTD)", aliases: ["MTTD"], tag: "Reliable Infrastructure", definition: "Average elapsed time from a service failure beginning to the first actionable monitoring alert.", source: "Incident timelines and alert telemetry: mean(alert timestamp − failure start timestamp). Distinct from Mean Time to Resolve (MTTR).", target: "Target < 5 minutes; unit: minutes." },
+      { id: "mttr", name: "Mean Time to Resolve (MTTR)", aliases: ["MTTR"], tag: "Reliable Infrastructure", definition: "Average elapsed time from incident detection or acknowledgment to service restoration. The prototype consistently uses detection as the starting point.", source: "Incident logs: mean(restoration timestamp − detection timestamp). Does not include the Mean Time to Detect (MTTD) interval.", target: "Target < 30 minutes; unit: minutes." },
+      { id: "normalized-score", name: "Normalized Score", aliases: ["Normalized SUS"], tag: "Scoring methodology", definition: "A raw measure expressed as 0–100 points so unlike units can be combined. Higher points always mean better performance.", source: "This prototype supplies explicit illustrative score inputs for each product; it does not infer them from raw values or approved thresholds. SUS retains its 0–100 value, and CSAT is divided by 5 and multiplied by 100. Other inputs are mock scenario assumptions displayed on metric cards. Production requires agreed normalization curves and aggregation rules.", target: "0–100 points. All is a separate illustrative platform scenario, not an average of the three products." },
+      { id: "reach", name: "Reach", tag: "Easier to Access", definition: "Number of distinct active departments using the product during the quarter.", source: "Product analytics: distinct department identifiers with meaningful activity. All deduplicates departments across products; product counts must not be summed.", target: "Target ≥ 80 departments across platform; product-specific targets shown on cards." },
+      { id: "retention", name: "Retention", aliases: ["Low Churn"], tag: "Delivery & Usability", definition: "Share of the starting active cohort still using the product at quarter end, equal to 100% minus Churn Rate.", source: "Product analytics, using the same organization cohort and period as Churn Rate. The retention score used in the formula is an illustrative Normalized Score, not the raw retention percentage.", target: "Target > 95%; unit: percent retained." },
+      { id: "slo", name: "Service Level Objective (SLO)", aliases: ["SLO"], tag: "Reliable Infrastructure", definition: "An agreed reliability target for a service over a defined measurement window. Error Budget Remaining measures tolerance left against that objective.", source: "Published service objectives and telemetry definitions. Availability uses rolling annual uptime; the error-budget example uses its own rolling 30-day SLO.", target: "Availability objective: > 99.95%; document window and exclusions." },
+      { id: "csat", name: "Support Satisfaction (CSAT)", aliases: ["CSAT", "Support Satisfaction"], tag: "Delivery & Usability", definition: "Mean satisfaction rating submitted after a support interaction.", source: "Support survey: sum of ratings / valid responses. Composite input uses mean rating / 5 × 100; report response rate alongside production results.", target: "Target ≥ 4.5 / 5; unit: points on a five-point scale." },
+      { id: "response", name: "Support Time to Response", tag: "Delivery & Usability", definition: "Average elapsed business hours from a support request being submitted to the first human response. Contextual measure, not a direct composite input.", source: "Support ticketing: mean(first human response − request creation), counting documented business hours and excluding automated replies.", target: "Target < 4 business hours; unit: hours." },
+      { id: "sus", name: "System Usability Score (SUS)", aliases: ["SUS", "System Usability Score"], tag: "Delivery & Usability", definition: "Standardized usability score derived from the ten-item System Usability Scale questionnaire. It is a score, not a percentage.", source: "User research: subtract 1 from odd-item responses; subtract even-item responses from 5; sum and multiply by 2.5. Average across respondents.", target: "Target ≥ 80; unit: 0–100 points." },
+      { id: "task", name: "Time on Task", tag: "Delivery & Usability", definition: "Median time a user takes to complete a defined representative task. Tasks differ by product and must stay consistent within each trend.", source: "Usability studies and task telemetry: median duration for successful completions. Report completion rates separately to avoid excluding failures invisibly.", target: "Product-specific target shown on cards; unit: seconds." },
+      { id: "release", name: "Time to Release Features", aliases: ["Time to Release"], tag: "Delivery & Usability", definition: "Median calendar days from a feature being accepted for development to its first production release.", source: "Delivery tracker joined to deployment records: median(first production release − development start). Features Delivered provides throughput context.", target: "Target < 14 days; unit: calendar days." }
+    ].sort((a, b) => a.name.localeCompare(b.name, "en"));
+
+    const metrics = {
+      adoption: { name: "Adoption Rate", unit: "%", target: "≥ 80%", threshold: 80, direction: "up" },
+      market: { name: "Market Share", unit: "%", target: "≥ 60%", threshold: 60, direction: "up" },
+      reach: { name: "Reach", unit: "departments", direction: "up" },
+      cost: { name: "Cost Savings", unit: "CAD", direction: "up" },
+      release: { name: "Time to Release Features", unit: "days", target: "< 14 days", threshold: 14, direction: "down", strict: true },
+      features: { name: "Features Delivered", unit: "features", direction: "up" },
+      sus: { name: "System Usability Score (SUS)", unit: "/ 100", target: "≥ 80 / 100", threshold: 80, direction: "up" },
+      task: { name: "Time on Task", unit: "sec", direction: "down", strict: true },
+      churn: { name: "Churn Rate", unit: "%", target: "< 5%", threshold: 5, direction: "down", strict: true },
+      csat: { name: "Support Satisfaction (CSAT)", unit: "/ 5", target: "≥ 4.5 / 5", threshold: 4.5, direction: "up" },
+      response: { name: "Support Time to Response", unit: "hrs", target: "< 4 hrs", threshold: 4, direction: "down", strict: true },
+      availability: { name: "Availability", unit: "%", target: "> 99.95%", threshold: 99.95, direction: "up", strict: true },
+      mttd: { name: "Mean Time to Detect (MTTD)", unit: "min", target: "< 5 min", threshold: 5, direction: "down", strict: true },
+      mttr: { name: "Mean Time to Resolve (MTTR)", unit: "min", target: "< 30 min", threshold: 30, direction: "down", strict: true },
+      mtbf: { name: "Mean Time Between Failures (MTBF)", unit: "hrs", target: "≥ 720 hrs", threshold: 720, direction: "up" },
+      budget: { name: "Error Budget Remaining", unit: "%", target: "> 50%", threshold: 50, direction: "up", strict: true },
+      cfr: { name: "Change Failure Rate (CFR)", unit: "%", target: "< 1%", threshold: 1, direction: "down", strict: true }
+    };
+
+    // Six explicit monthly observations per metric; the final observation is the displayed value.
+    const products = {
+      all: {
+        name: "All", targets: { reach: 80, cost: 1000000, features: 30, task: 120 },
+        scores: { adoption: 85, reach: 80, market: 80, cost: 82, release: 76, task: 65, churn: 55, availability: 98, mttr: 85, cfr: 83 },
+        series: {
+          adoption: [61, 65, 68, 70, 73, 75], market: [46, 49, 53, 55, 58, 60], reach: [64, 68, 73, 78, 82, 86],
+          cost: [820000, 910000, 1040000, 1150000, 1260000, 1400000], release: [22, 20, 18, 16, 15, 14],
+          features: [21, 24, 22, 28, 31, 34], sus: [77, 79, 80, 82, 84, 85], task: [170, 155, 148, 132, 127, 118],
+          churn: [6.8, 6.1, 5.5, 4.8, 4.3, 3.8], csat: [4.1, 4.2, 4.3, 4.3, 4.4, 4.5], response: [5.4, 4.8, 4.2, 3.7, 3.3, 2.8],
+          availability: [99.96, 99.97, 99.98, 99.97, 99.99, 99.99], mttd: [7, 6, 5.5, 5, 4.5, 4], mttr: [24, 21, 18, 16, 14, 12],
+          mtbf: [490, 540, 600, 650, 680, 720], budget: [65, 72, 76, 71, 80, 84], cfr: [1.5, 1.2, 1, 1.1, 0.9, 0.8]
+        }
+      },
+      notify: {
+        name: "GC Notify", targets: { reach: 70, cost: 700000, features: 12, task: 90 },
+        scores: { adoption: 94, reach: 90, market: 87, cost: 92, release: 90, task: 84, churn: 90, availability: 99, mttr: 94, cfr: 95 },
+        series: {
+          adoption: [75, 78, 81, 83, 86, 88], market: [58, 61, 65, 68, 71, 74], reach: [62, 65, 67, 71, 74, 78],
+          cost: [590000, 650000, 690000, 740000, 810000, 920000], release: [16, 14, 12, 11, 10, 9],
+          features: [9, 10, 8, 12, 11, 14], sus: [82, 84, 85, 87, 88, 89], task: [108, 98, 91, 86, 80, 74],
+          churn: [3.6, 3.1, 2.7, 2.3, 2.1, 1.8], csat: [4.4, 4.5, 4.5, 4.6, 4.6, 4.7], response: [3, 2.8, 2.5, 2.2, 1.9, 1.6],
+          availability: [99.98, 99.99, 99.99, 99.985, 99.995, 99.995], mttd: [4, 3.5, 3.2, 3, 2.8, 2.5], mttr: [16, 13, 12, 10, 9, 8],
+          mtbf: [710, 760, 810, 870, 910, 960], budget: [78, 84, 86, 83, 90, 92], cfr: [0.9, 0.8, 0.6, 0.7, 0.5, 0.4]
+        }
+      },
+      forms: {
+        name: "GC Forms", targets: { reach: 45, cost: 300000, features: 14, task: 150 },
+        scores: { adoption: 77, reach: 72, market: 70, cost: 75, release: 80, task: 72, churn: 68, availability: 94, mttr: 79, cfr: 70 },
+        series: {
+          adoption: [47, 50, 55, 59, 62, 68], market: [33, 36, 41, 44, 47, 51], reach: [28, 32, 36, 39, 42, 47],
+          cost: [180000, 210000, 240000, 270000, 310000, 360000], release: [20, 18, 16, 15, 13, 12],
+          features: [8, 10, 11, 13, 15, 16], sus: [73, 75, 77, 80, 81, 82], task: [224, 205, 188, 171, 156, 142],
+          churn: [7.8, 7.1, 6.2, 5.8, 5.1, 4.6], csat: [3.9, 4.1, 4.2, 4.3, 4.4, 4.4], response: [6.2, 5.6, 4.9, 4.4, 4, 3.5],
+          availability: [99.91, 99.94, 99.95, 99.96, 99.97, 99.98], mttd: [9, 8, 7, 6, 5.5, 5], mttr: [34, 30, 27, 25, 22, 19],
+          mtbf: [390, 450, 480, 530, 610, 660], budget: [39, 48, 55, 60, 69, 76], cfr: [2.2, 1.9, 1.6, 1.5, 1.3, 1.2]
+        }
+      },
+      design: {
+        name: "GC Design System", targets: { reach: 35, cost: 100000, features: 10, task: 240 },
+        scores: { adoption: 66, reach: 64, market: 58, cost: 70, release: 66, task: 60, churn: 48, availability: 96, mttr: 88, cfr: 86 },
+        series: {
+          adoption: [32, 35, 40, 44, 48, 53], market: [23, 25, 29, 32, 36, 40], reach: [20, 23, 27, 30, 34, 38],
+          cost: [60000, 68000, 76000, 88000, 105000, 120000], release: [28, 26, 23, 21, 20, 18],
+          features: [4, 6, 5, 8, 7, 9], sus: [71, 73, 74, 76, 78, 79], task: [350, 322, 310, 288, 266, 252],
+          churn: [9, 8.1, 7.5, 6.8, 6.1, 5.4], csat: [3.8, 3.9, 4, 4.1, 4.2, 4.3], response: [7.5, 6.8, 6.1, 5.4, 4.8, 4.2],
+          availability: [99.94, 99.96, 99.97, 99.98, 99.98, 99.985], mttd: [7, 6, 5, 4.5, 4, 3.5], mttr: [22, 19, 16, 14, 12, 10],
+          mtbf: [520, 570, 640, 700, 760, 840], budget: [60, 65, 70, 76, 81, 88], cfr: [1.2, 1.1, 0.9, 1, 0.8, 0.6]
+        }
+      }
+    };
+
+    const pillars = [
+      { id: "access", title: "Easier to Access", scoreTerm: "access-score", metrics: ["adoption", "market", "reach", "cost"], summary: ["adoption", "reach", "cost"], weights: [["adoption", "Adoption Rate Score", .35], ["reach", "Reach Score", .30], ["market", "Market Share Score", .20], ["cost", "Cost Savings Score", .15]], breakdown: "Adoption 35% · Reach 30% · Market share 20% · Cost savings 15%" },
+      { id: "delivery", title: "Faster to Deliver & Easier to Use", scoreTerm: "delivery-score", metrics: ["release", "features", "sus", "task", "churn", "csat", "response"], summary: ["release", "sus", "csat"], weights: [["sus", "Normalized SUS", .30], ["release", "Time to Release Score", .25], ["csat", "Support Satisfaction", .20], ["task", "Time on Task Score", .15], ["churn", "Retention / Low Churn", .10]], breakdown: "Usability 30% · Release time 25% · Support satisfaction 20% · Task time 15% · Retention 10%" },
+      { id: "reliability", title: "Reliable Infrastructure", scoreTerm: "reliability-score", metrics: ["availability", "mttd", "mttr", "mtbf", "budget", "cfr"], summary: ["availability", "mttr", "cfr"], weights: [["availability", "Availability Score", .50], ["mttr", "Normalized MTTR Score", .30], ["cfr", "Normalized CFR Score", .20]], breakdown: "Availability 50% · Resolution time 30% · Change failure rate 20%" }
+    ];
+
+    const openPillars = new Set(["reliability"]);
+    const searchInput = document.getElementById("dictionary-search");
+    const entriesElement = document.getElementById("dictionary-entries");
+    const alphabetElement = document.getElementById("alphabet");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let selectedProduct = "all";
+    let activeLetter = "";
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+    }
+
+    function termLink(id, label) {
+      return `<a href="#term-${id}" data-term="${id}">${escapeHTML(label)}</a>`;
+    }
+
+    // Longest-first matching prevents short aliases such as SLO from splitting full term names.
+    const aliases = definitions.flatMap(entry => [entry.name, ...(entry.aliases || [])].map(label => ({ label, id: entry.id })))
+      .sort((a, b) => b.label.length - a.label.length);
+    const aliasLookup = new Map(aliases.map(alias => [alias.label.toLowerCase(), alias.id]));
+    const termPattern = new RegExp(`\\b(${aliases.map(alias => alias.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?!\\w)`, "gi");
+
+    function linkedText(text, currentId) {
+      let result = "";
+      let offset = 0;
+      for (const match of text.matchAll(termPattern)) {
+        result += escapeHTML(text.slice(offset, match.index));
+        const id = aliasLookup.get(match[0].toLowerCase());
+        result += id === currentId ? escapeHTML(match[0]) : termLink(id, match[0]);
+        offset = match.index + match[0].length;
+      }
+      return result + escapeHTML(text.slice(offset));
+    }
+
+    function currentValue(product, id) { return product.series[id].at(-1); }
+    function normalizedScore(product, id) {
+      if (id === "sus") return currentValue(product, id);
+      if (id === "csat") return currentValue(product, id) / 5 * 100;
+      return product.scores[id];
+    }
+    function compositeScore(product, pillar) {
+      return Math.round(pillar.weights.reduce((total, [id, , weight]) => total + normalizedScore(product, id) * weight, 0));
+    }
+    function rating(score, pillarId) {
+      if (score >= 90) return "Excellent";
+      if (score >= 80 && pillarId === "access") return "High";
+      if (score >= 70) return "Good";
+      return "Needs Attention";
+    }
+    function formattedValue(id, value) {
+      if (id === "cost") return value >= 1000000 ? `$${(value / 1000000).toFixed(2).replace(/0$/, "")}M` : `$${Math.round(value / 1000)}K`;
+      if (id === "availability") return value.toFixed(3).replace(/0$/, "");
+      return value.toLocaleString("en-CA", { maximumFractionDigits: 1 });
+    }
+    function valueHTML(id, value) {
+      const unit = metrics[id].unit;
+      return `${formattedValue(id, value)}${unit === "%" ? "%" : ` <small>${unit}</small>`}`;
+    }
+    function metricTarget(product, id) {
+      if (!(id in product.targets)) return { value: metrics[id].threshold, label: metrics[id].target };
+      const value = product.targets[id];
+      const comparator = metrics[id].direction === "down" ? "<" : "≥";
+      return { value, label: `${comparator} ${formattedValue(id, value)} ${metrics[id].unit}` };
+    }
+    function metricStatus(product, id) {
+      const value = currentValue(product, id);
+      const threshold = metricTarget(product, id).value;
+      const { direction, strict } = metrics[id];
+      const meets = direction === "up" ? (strict ? value > threshold : value >= threshold) : (strict ? value < threshold : value <= threshold);
+      if (!meets) return "Warning";
+      const exceptional = direction === "up" ? value >= threshold * 1.15 : value <= threshold * .7;
+      return exceptional || (id === "availability" && value >= 99.99) ? "Excellent" : "Good";
+    }
+    function sparkline(product, id) {
+      const series = product.series[id];
+      const minimum = Math.min(...series);
+      const maximum = Math.max(...series);
+      const range = maximum - minimum || 1;
+      const points = series.map((value, index) => [6 + index * 37.6, 46 - (value - minimum) / range * 36]);
+      const line = points.map(point => point.join(",")).join(" ");
+      const area = `6,52 ${line} 194,52`;
+      const description = `Monthly observations, July to December: ${series.map(value => formattedValue(id, value)).join(", ")} ${metrics[id].unit}. Scale ${formattedValue(id, minimum)} to ${formattedValue(id, maximum)}; not zero-based.`;
+      return `<svg class="sparkline" viewBox="0 0 200 56" role="img" aria-label="${escapeHTML(description)}">
+        <line x1="6" y1="52" x2="194" y2="52" stroke="#e5eaf0"/>
+        <polygon points="${area}" fill="var(--accent)" opacity=".08"/>
+        <polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="${points[5][0]}" cy="${points[5][1]}" r="3" fill="var(--accent)"/>
+      </svg><div class="chart-caption"><span>Jul → Dec</span><span>${formattedValue(id, minimum)}–${formattedValue(id, maximum)} ${metrics[id].unit}</span></div>`;
+    }
+    function renderMetric(product, id, pillar) {
+      const status = metricStatus(product, id);
+      const weighted = pillar.weights.some(([metricId]) => metricId === id);
+      return `<article class="metric" data-metric="${id}">
+        <h4>${termLink(id, metrics[id].name)}</h4>
+        <p class="metric-value">${valueHTML(id, currentValue(product, id))}</p>
+        <p class="target">Target: ${escapeHTML(metricTarget(product, id).label)}</p>
+        <span class="status ${status.toLowerCase()}">${status}</span>
+        ${sparkline(product, id)}
+        <p class="target">${weighted ? `${termLink("normalized-score", "Score input")}: ${normalizedScore(product, id).toFixed(0)} / 100` : "Context metric · Not weighted"}</p>
+      </article>`;
+    }
+    function renderPillars() {
+      const product = products[selectedProduct];
+      document.getElementById("pillars").innerHTML = pillars.map((pillar, index) => {
+        const score = compositeScore(product, pillar);
+        const open = openPillars.has(pillar.id);
+        const scoreLabel = definitions.find(entry => entry.id === pillar.scoreTerm).aliases[0];
+        const equation = `${termLink(pillar.scoreTerm, scoreLabel)} = ${pillar.weights.map(([id, label, weight]) => `(${termLink(id === "churn" ? "retention" : id, label)} × ${weight.toFixed(2)})`).join(" + ")}`;
+        return `<article class="pillar ${pillar.id}">
+          <h3><button class="band-toggle" id="toggle-${pillar.id}" type="button" aria-expanded="${open}" aria-controls="panel-${pillar.id}" data-pillar="${pillar.id}">
+            <span class="band-title"><span class="pillar-index">Pillar ${index + 1}</span><span class="pillar-name">${escapeHTML(pillar.title)}</span></span>
+            <span class="score"><svg class="score-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-track" cx="22" cy="22" r="18"/><circle class="ring-value" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="${score} 100"/></svg>
+            <span><span class="score-number">${score} <small>/ 100</small></span><span class="rating">${rating(score, pillar.id)}</span></span></span>
+            <span class="chevron" aria-hidden="true"></span>
+          </button></h3>
+          <div class="summary">${pillar.summary.map(id => `<div class="summary-item">${termLink(id, metrics[id].name)}<strong>${valueHTML(id, currentValue(product, id))}</strong></div>`).join("")}</div>
+          <div class="expansion ${open ? "open" : ""}" id="panel-${pillar.id}" role="region" aria-labelledby="toggle-${pillar.id}" ${open ? "" : "inert"}>
+            <div class="expansion-inner">
+              <div class="formula"><p class="formula-label">How this score is calculated</p><p class="equation">${equation}</p><p class="formula-note">${linkedText(pillar.breakdown)}. All inputs are ${termLink("normalized-score", "normalized 0–100 scores")}.</p></div>
+              <div class="metrics">${pillar.metrics.map(id => renderMetric(product, id, pillar)).join("")}</div>
+            </div>
+          </div>
+        </article>`;
+      }).join("");
+    }
+    function renderDictionary() {
+      const query = searchInput.value.trim().toLowerCase();
+      const visible = definitions.filter(entry => [entry.name, entry.tag, entry.definition, entry.source, entry.target, ...(entry.aliases || [])].join(" ").toLowerCase().includes(query));
+      const letters = new Set(visible.map(entry => entry.name[0]));
+      if (!letters.has(activeLetter)) activeLetter = "";
+      let lastLetter = "";
+      entriesElement.innerHTML = visible.length ? visible.map(entry => {
+        const letter = entry.name[0];
+        const heading = letter !== lastLetter ? `<h3 class="letter-heading" id="letter-${letter}">${letter}</h3>` : "";
+        lastLetter = letter;
+        return `${heading}<article class="term" id="term-${entry.id}" tabindex="-1" aria-labelledby="name-${entry.id}">
+          <h3 id="name-${entry.id}">${escapeHTML(entry.name)}</h3><span class="pillar-tag">${escapeHTML(entry.tag)}</span>
+          <p>${linkedText(entry.definition, entry.id)}</p>
+          <dl><dt>Data source / calculation</dt><dd>${linkedText(entry.source, entry.id)}</dd><dt>Target / unit</dt><dd>${linkedText(entry.target, entry.id)}</dd></dl>
+        </article>`;
+      }).join("") : '<p class="empty">No matching terms. Try another search or clear the search to see all entries.</p>';
+      alphabetElement.innerHTML = Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map(letter => `<button type="button" data-letter="${letter}" aria-label="Jump to letter ${letter}" aria-pressed="${activeLetter === letter}" ${letters.has(letter) ? "" : "disabled"}>${letter}</button>`).join("");
+      document.getElementById("term-count").textContent = `${visible.length} terms`;
+      document.getElementById("clear-search").hidden = searchInput.value.length === 0;
+    }
+    function announce(message) { document.getElementById("announcement").textContent = message; }
+    function setActiveLetter(letter) {
+      activeLetter = letter;
+      alphabetElement.querySelectorAll("button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.letter === letter)));
+    }
+    function scrollDictionaryTo(element) {
+      entriesElement.scrollTo({ top: Math.max(0, entriesElement.scrollTop + element.getBoundingClientRect().top - entriesElement.getBoundingClientRect().top - 42), behavior: reducedMotion.matches ? "instant" : "smooth" });
+    }
+    function jumpToTerm(id, updateHash = true) {
+      const definition = definitions.find(entry => entry.id === id);
+      if (!definition) return;
+      searchInput.value = "";
+      renderDictionary();
+      const term = document.getElementById(`term-${id}`);
+      setActiveLetter(definition.name[0]);
+      if (window.innerWidth <= 860) document.querySelector(".dictionary").scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth", block: "start" });
+      term.focus({ preventScroll: true });
+      scrollDictionaryTo(term);
+      term.classList.add("highlight");
+      if (updateHash) history.replaceState(null, "", `#term-${id}`);
+      announce(`Data dictionary: ${definition.name}.`);
+    }
+
+    document.getElementById("product").addEventListener("change", event => {
+      selectedProduct = event.target.value;
+      renderPillars();
+      announce(`${products[selectedProduct].name} selected. ${pillars.map(pillar => `${pillar.title}: ${compositeScore(products[selectedProduct], pillar)} out of 100`).join(". ")}.`);
+    });
+    document.getElementById("pillars").addEventListener("click", event => {
+      const button = event.target.closest("[data-pillar]");
+      if (!button) return;
+      const id = button.dataset.pillar;
+      const open = !openPillars.has(id);
+      if (open) openPillars.add(id); else openPillars.delete(id);
+      button.setAttribute("aria-expanded", String(open));
+      const panel = document.getElementById(`panel-${id}`);
+      panel.inert = !open;
+      panel.classList.toggle("open", open);
+    });
+    document.addEventListener("click", event => {
+      const link = event.target.closest("a[data-term]");
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      jumpToTerm(link.dataset.term);
+    });
+    searchInput.addEventListener("input", () => {
+      renderDictionary();
+      entriesElement.scrollTop = 0;
+      announce(`${document.getElementById("term-count").textContent} match your search.`);
+    });
+    document.getElementById("clear-search").addEventListener("click", () => {
+      searchInput.value = "";
+      activeLetter = "";
+      renderDictionary();
+      entriesElement.scrollTop = 0;
+      searchInput.focus();
+      announce("Dictionary search cleared. All terms shown.");
+    });
+    alphabetElement.addEventListener("click", event => {
+      const button = event.target.closest("button[data-letter]");
+      if (!button || button.disabled) return;
+      setActiveLetter(button.dataset.letter);
+      const heading = document.getElementById(`letter-${activeLetter}`);
+      scrollDictionaryTo(heading);
+      announce(`Dictionary letter ${activeLetter}.`);
+    });
+    window.addEventListener("hashchange", () => {
+      if (location.hash.startsWith("#term-")) jumpToTerm(location.hash.slice(6), false);
+    });
+    renderPillars();
+    renderDictionary();
+    if (location.hash.startsWith("#term-")) jumpToTerm(location.hash.slice(6), false);
+  </script>
+</body>
+</html>
